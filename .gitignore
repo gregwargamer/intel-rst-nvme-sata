@@ -1,0 +1,11 @@
+dist/
+*.deb
+*.sha256
+*.ko
+*.o
+*.mod
+*.mod.c
+*.cmd
+Module.symvers
+modules.order
+.tmp_versions/
