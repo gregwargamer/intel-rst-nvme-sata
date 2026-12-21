@@ -2,7 +2,7 @@
 set -euo pipefail
 
 PKG_NAME="intel-rst-nvme"
-PKG_VER="1.0.0"
+PKG_VER="1.0.1"
 SRC_DIR="/usr/src/${PKG_NAME}-${PKG_VER}"
 KVER="$(uname -r)"
 

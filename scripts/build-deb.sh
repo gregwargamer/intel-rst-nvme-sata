@@ -3,7 +3,7 @@ set -euo pipefail
 
 PKG_NAME="intel-rst-nvme"
 DEB_NAME="intel-rst-nvme-dkms"
-PKG_VER="1.0.0"
+PKG_VER="1.0.1"
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST_DIR="${REPO_DIR}/dist"
 STAGE_DIR="$(mktemp -d)"

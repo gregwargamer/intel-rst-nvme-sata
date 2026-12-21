@@ -33,6 +33,7 @@ Adapted from Daniel Drake's 2019 Endless OS design, with three key updates for m
   - All 3 NVMe SSDs probe in **~12 ms** on hardware MSI-X vectors `1`, `34`, and `67`
   - Direct read (`dd bs=1M count=64 iflag=direct`): **1.3–1.4 GB/s** per NVMe drive, **1.1 GB/s** on `/dev/md126`
   - Intel IMSM RAID 0 array (`md126`) auto-assembles cleanly (`[UUU]`) via udev / `mdadm`
+  - Native root boot of Debian 13 (Btrfs on `/dev/md126p5`) from the internal 3× NVMe Intel IMSM RAID 0 array verified with zero NVMe/Btrfs/DMAR errors
 
 ---
 
@@ -40,14 +41,14 @@ Adapted from Daniel Drake's 2019 Endless OS design, with three key updates for m
 
 ### Option 1: Debian / Ubuntu `.deb` package (Recommended)
 
-Download `intel-rst-nvme-dkms_1.0.0_all.deb` from the [Releases](https://github.com/ElMiloPy/intel-rst-nvme-dkms/releases) page and install:
+Download `intel-rst-nvme-dkms_1.0.1_all.deb` from the [Releases](https://github.com/ElMiloPy/intel-rst-nvme-dkms/releases) page and install:
 
 ```bash
-sudo apt install ./intel-rst-nvme-dkms_1.0.0_all.deb
+sudo apt install ./intel-rst-nvme-dkms_1.0.1_all.deb
 sudo reboot
 ```
 
-The package installs the DKMS source, compiles for your installed kernel headers, sets `softdep ahci pre: intel_nvme_remap`, adds `intel_nvme_remap` and `nvme` to `/etc/initramfs-tools/modules`, and rebuilds your initramfs. Future kernel updates rebuild the module automatically via DKMS.
+The package installs the DKMS source, compiles for your installed kernel headers, writes `softdep ahci pre: intel_nvme_remap` and `options nvme_core default_ps_max_latency_us=0` to `/etc/modprobe.d/intel-nvme-remap.conf`, adds `intel_nvme_remap` and `nvme` to `/etc/initramfs-tools/modules`, and rebuilds your initramfs. Future kernel updates rebuild the module automatically via DKMS.
 
 ### Option 2: Install from source (DKMS)
 
@@ -64,7 +65,7 @@ sudo reboot
 
 ```bash
 ./scripts/build-deb.sh
-# Outputs dist/intel-rst-nvme-dkms_1.0.0_all.deb and .sha256
+# Outputs dist/intel-rst-nvme-dkms_1.0.1_all.deb and .sha256
 ```
 
 ---
@@ -111,7 +112,7 @@ cat /proc/mdstat             # Shows Intel IMSM RAID status (if present)
 - **Remapped NVMe only (no virtual AHCI slot 0):** This module does not synthesize a virtual AHCI device for SATA ports. It is designed for systems where `HOST_PORTS_IMPL=0` (all storage behind `00:17.0` is remapped NVMe). If your machine also has SATA drives connected to the same controller, do not load this module over `ahci` without adding virtual AHCI support.
 - **Kernel config requirement:** `use_vmd_dma=1` relies on `CONFIG_VMD` being enabled (`=y` or `=m`), which is standard on Debian, Ubuntu, Fedora, and Arch kernels.
 - **Secure Boot:** If UEFI Secure Boot is enabled, enroll your DKMS Machine Owner Key (MOK) so the kernel permits loading the locally built module.
-- **Real NVMe PCI IDs:** Because RST hides the real NVMe PCI configuration space, each synthesized device reports Intel vendor ID `8086:0000` (class `0x010802`), so PCI-ID-based NVMe quirks do not match automatically.
+- **Real NVMe PCI IDs & APST stability:** Because RST hides the real NVMe PCI configuration space, each synthesized device reports Intel vendor ID `8086:0000` (class `0x010802`), so PCI-ID-based NVMe quirks do not match automatically. To prevent APST-triggered controller drops (`CSTS=0xffffffff`) under sustained I/O (e.g., Samsung PM961 entering `PS4`), this package ships `options nvme_core default_ps_max_latency_us=0` in `/etc/modprobe.d/intel-nvme-remap.conf`. For maximum stability — especially when booting root from the array — adding `nvme_core.default_ps_max_latency_us=0 pcie_aspm=off pcie_port_pm=off` to your kernel command line is also recommended.
 
 ---
 
