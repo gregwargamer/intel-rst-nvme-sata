@@ -1,0 +1,39 @@
+#!/bin/bash
+# keeps the machine bootable in raid on: a kernel is only a default if its initramfs holds intel_nvme_remap
+# default: print the grub entry to boot (empty = newest kernel is fine)
+# repair:  rebuild what is missing for the newest kernel, then refresh grub if needed
+# status:  list the kernels
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+MOD=intel_nvme_remap
+kernels() { ls /boot | sed -n 's/^vmlinuz-//p' | sort -Vr; }
+built() { modinfo -k "$1" "$MOD" >/dev/null 2>&1; }
+# RST_GUARD_BAD simulates a kernel without the driver, for tests
+ready() { [ "$1" != "${RST_GUARD_BAD:-}" ] && built "$1" && lsinitramfs "/boot/initrd.img-$1" 2>/dev/null | grep -q "/$MOD\.ko"; }
+default_entry() {
+  local newest k uuid
+  newest=$(kernels | head -1)
+  ready "$newest" && return 0
+  uuid=$(grub-probe --target=fs_uuid /) || return 1
+  for k in $(kernels); do
+    ready "$k" && { echo "gnulinux-advanced-$uuid>gnulinux-$k-advanced-$uuid"; return 0; }
+  done
+  return 1
+}
+repair() {
+  local k want have
+  k=$(kernels | head -1)
+  if ! ready "$k"; then
+    echo "rst-driver-guard: driver missing for $k, rebuilding"
+    built "$k" || dkms autoinstall -k "$k"
+    built "$k" && update-initramfs -u -k "$k"
+  fi
+  want=$(default_entry) || { echo "rst-driver-guard: WARNING no kernel has the driver, do not reboot" >&2; return 0; }
+  have=$(sed -n 's/^ *set default="\(gnulinux-.*\)"$/\1/p' /boot/grub/grub.cfg | head -1)
+  { [ "$want" = "$have" ] && grep -q "vmlinuz-$k" /boot/grub/grub.cfg; } || update-grub
+  [ -z "$want" ] || echo "rst-driver-guard: WARNING no driver for $k, boot stays on ${want##*>gnulinux-}" >&2
+}
+case "${1:-status}" in
+  default) default_entry ;;
+  repair) repair ;;
+  status) for k in $(kernels); do ready "$k" && echo "$k ready" || echo "$k NO DRIVER"; done ;;
+esac

@@ -1,5 +1,7 @@
 # intel-rst-nvme-sata
 
+**Based on [ElMiloPy/intel-rst-nvme-dkms](https://github.com/ElMiloPy/intel-rst-nvme-dkms)**, with SATA support added.
+
 Linux kernel module (DKMS) that makes **NVMe SSDs hidden by Intel RST visible, together with the SATA disks**, when the BIOS is set to **"RAID On"**.
 
 ## Why this exists
@@ -34,12 +36,13 @@ The driver only helps once the BIOS gets past the logo in RAID On. It can't fix 
 | Boot from a hidden NVMe drive in RAID On | Works |
 | 2 NVMe + 3 SATA disks together | Works |
 | Kernel update, 7.0.14-32 to 7.0.14-36 | DKMS rebuilt the driver by itself, the PC boots with all five disks and no errors |
-| Load on all five disks at once | No errors, no missed interrupts, but only for about 2 minutes |
+| Load on all five disks at once | No errors, but only for about 2 minutes |
+| Interrupts | MSI-X. 0 missed in a 45 s load on all disks. A later run had 57 missed out of 1.2 million, on SATA: the fallback timer is there for those, and there were no errors |
 | Write several GB and read them back | Correct on the boot NVMe, one hard disk and the SATA SSD |
 | Second NVMe | Read only so far, at 2.4 GB/s |
 | Full read of the ZFS mirror (scrub) | No errors at 55 %, not finished |
 
-Not tested on the real machine: hours of load, other computers.
+Not tested on the real machine: hours of load, suspend (the driver refuses it), other computers.
 
 Before that, the driver was run in a modified QEMU with lost, late and missing interrupts. The data read back was correct in all 12 scenarios. That fake controller was written from the same knowledge as the driver, so it proves less than the real machine.
 
@@ -47,13 +50,14 @@ Before that, the driver was run in a modified QEMU with lost, late and missing i
 
 | Part | Tested with |
 |---|---|
-| PC | Dell XPS 8940, BIOS 2.27.1, SATA mode "RAID On", Secure Boot off |
+| PC | Dell XPS 8940, BIOS 2.27.1, SATA mode "RAID On", VT-d on, Secure Boot off |
+| Intel storage controller | `8086:06d6` in RAID On (`8086:06d2` in AHCI) |
 | System | Proxmox VE, kernels `7.0.14-32-pve` and `7.0.14-36-pve` |
-| NVMe 1 (boot) | Toshiba KBG40ZNS256G, 256 GB, on an ICY DOCK PCIe adapter card in the x4 slot |
+| NVMe 1 (boot) | Toshiba/KIOXIA KBG40ZNS256G, 256 GB, on an ICY DOCK PCIe adapter card in the x4 slot |
 | NVMe 2 | SK hynix HFS512GEJ9X125N, 512 GB, in the motherboard M.2 slot |
 | SATA 1 and 2 | Seagate ST1000LM049 and Toshiba MK1059GSMP, 1 TB hard disks, ZFS mirror |
-| SATA 3 | WD 500 GB SSD |
-| Also installed | 2.5 Gbit/s PCIe network card |
+| SATA 3 | WD WDS500G2B0A, 500 GB SSD, LVM |
+| Network | Realtek RTL8125 2.5 Gbit/s PCIe card (`10ec:8125` rev 04, driver `r8169`), plus the onboard Killer E2600 |
 
 Other slot layouts have not been tested with this driver. On this PC, each NVMe drive boots alone in AHCI.
 
@@ -91,6 +95,8 @@ git clone https://github.com/gregwargamer/intel-rst-nvme-sata.git
 cd intel-rst-nvme-sata
 bash scripts/install.sh
 ```
+
+Installing the headers can also bring in a newer kernel. The script builds the module for every installed kernel whose headers are present.
 
 The last line must start with `Done`. **If you see `FAIL` or `Not ready`, stay in AHCI** and fix what it reports first.
 
@@ -134,6 +140,20 @@ If `missed` grows as fast as the disk activity, interrupts are not arriving and 
 **A kernel without this module can't see the NVMe drives in RAID On.** If you boot from one, that kernel stops at `(initramfs)`.
 
 DKMS is set to rebuild the module for each new kernel, but only if that kernel's headers are installed. On Proxmox, `proxmox-default-headers` brings them in with kernel updates. This worked on the test machine for the update from 7.0.14-32 to 7.0.14-36. A rebuild can still fail on a newer kernel, so run `bash scripts/check.sh` after an update and before rebooting, and keep the last working kernel installed.
+
+### Optional: never default to a kernel without the driver
+
+For Debian and Proxmox systems that boot with **GRUB**. After each `apt` run, this retries a missing build for the newest kernel. If that fails, GRUB keeps the newest kernel that has the driver as its default.
+
+```bash
+install -m 755 extras/grub-guard/rst-driver-guard /usr/local/sbin/
+install -D -m 644 extras/grub-guard/zz-rst-driver-guard.cfg /etc/default/grub.d/zz-rst-driver-guard.cfg
+install -m 644 extras/grub-guard/99rst-driver-guard /etc/apt/apt.conf.d/
+update-grub
+rst-driver-guard status
+```
+
+On the test machine, one simulated failed rebuild fell back to the older kernel as intended. It has no effect on the default kernel with systemd-boot, which Proxmox uses on some ZFS installs.
 
 ## If it does not boot
 

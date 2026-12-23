@@ -18,6 +18,8 @@ Driver:
 Scripts:
 
 - `install.sh` puts the module ahead of `ahci` in the initramfs list and runs `check.sh`.
+- `install.sh` also builds for the other installed kernels whose headers are present, not just the running one.
 - `check.sh` is new. It only reads, and checks each kernel before you change the BIOS setting.
 - `uninstall.sh` rebuilds the initramfs for all kernels.
 - `build-deb.sh` is removed: a `.deb` of this version has not been built or tested.
+- `extras/grub-guard` is new and optional: it keeps a kernel that has the driver as the GRUB default.

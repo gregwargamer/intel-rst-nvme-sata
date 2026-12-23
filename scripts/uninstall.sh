@@ -23,6 +23,13 @@ if [[ -f /etc/initramfs-tools/modules ]]; then
   sed -i '/^intel_nvme_remap$/d' /etc/initramfs-tools/modules
 fi
 
+# Optional GRUB guard from extras/
+if [[ -e /usr/local/sbin/rst-driver-guard ]]; then
+  rm -f /etc/apt/apt.conf.d/99rst-driver-guard /etc/default/grub.d/zz-rst-driver-guard.cfg \
+    /usr/local/sbin/rst-driver-guard
+  if command -v update-grub >/dev/null 2>&1; then update-grub; fi
+fi
+
 if command -v update-initramfs >/dev/null 2>&1; then
   echo "Regenerating initramfs for all kernels..."
   update-initramfs -u -k all
