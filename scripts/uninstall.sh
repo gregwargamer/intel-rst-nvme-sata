@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
+# Modified by gregwargamer, December 2026 (see CHANGES.md).
 set -euo pipefail
 
 PKG_NAME="intel-rst-nvme"
-PKG_VER="1.0.1"
+PKG_VER="1.0.1.2"
 SRC_DIR="/usr/src/${PKG_NAME}-${PKG_VER}"
 KVER="$(uname -r)"
 
@@ -23,10 +24,10 @@ if [[ -f /etc/initramfs-tools/modules ]]; then
 fi
 
 if command -v update-initramfs >/dev/null 2>&1; then
-  echo "Regenerating initramfs for ${KVER}..."
-  update-initramfs -u -k "${KVER}"
+  echo "Regenerating initramfs for all kernels..."
+  update-initramfs -u -k all
 elif command -v dracut >/dev/null 2>&1; then
-  echo "Regenerating initramfs with dracut for ${KVER}..."
+  echo "Regenerating initramfs with dracut for all kernels..."
   dracut --force --kver "${KVER}"
 fi
 
