@@ -40,9 +40,9 @@ The driver only helps once the BIOS gets past the logo in RAID On. It can't fix 
 | Interrupts | MSI-X. 0 missed in a 45 s load on all disks. A later run had 57 missed out of 1.2 million, on SATA: the fallback timer is there for those, and there were no errors |
 | Write several GB and read them back | Correct on the boot NVMe, one hard disk and the SATA SSD |
 | Second NVMe | Read only so far, at 2.4 GB/s |
-| Full read of the ZFS mirror (scrub) | No errors at 55 %, not finished |
+| Full read of the ZFS mirror (scrub) | Finished, no errors on either hard disk and no kernel errors |
 
-Not tested on the real machine: hours of load, suspend (the driver refuses it), other computers.
+Not tested on the real machine: hours of sustained load on the NVMe drives, suspend (the driver refuses it), other computers.
 
 Before that, the driver was run in a modified QEMU with lost, late and missing interrupts. The data read back was correct in all 12 scenarios. That fake controller was written from the same knowledge as the driver, so it proves less than the real machine.
 
@@ -55,7 +55,7 @@ Before that, the driver was run in a modified QEMU with lost, late and missing i
 | System | Proxmox VE, kernels `7.0.14-32-pve` and `7.0.14-36-pve` |
 | NVMe 1 (boot) | Toshiba/KIOXIA KBG40ZNS256G, 256 GB, on an ICY DOCK PCIe adapter card in the x4 slot |
 | NVMe 2 | SK hynix HFS512GEJ9X125N, 512 GB, in the motherboard M.2 slot |
-| SATA 1 and 2 | Seagate ST1000LM049 and Toshiba MK1059GSMP, 1 TB hard disks, ZFS mirror |
+| SATA 1 and 2 | Seagate ST1000LM049 and Toshiba MK1059GSMP, 1 TB hard disks, ZFS mirror (fully read back without errors) |
 | SATA 3 | WD WDS500G2B0A, 500 GB SSD, LVM |
 | Network | Realtek RTL8125 2.5 Gbit/s PCIe card (`10ec:8125` rev 04, driver `r8169`), plus the onboard Killer E2600 |
 
